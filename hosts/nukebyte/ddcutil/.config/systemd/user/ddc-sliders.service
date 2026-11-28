@@ -1,0 +1,6 @@
+[Unit]
+Description=Bring back missing monitor brightness sliders (ddc-sliders-check)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/ddc-sliders-check

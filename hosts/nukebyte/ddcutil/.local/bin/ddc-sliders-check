@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# ddc-sliders-check: bring back a monitor's brightness slider when Plasma lost it.
+#
+# Plasma's PowerDevil looks for DDC/CI monitors when it starts and when the
+# screen layout changes. A monitor that is still waking up at that moment (the
+# MSI on the NVIDIA GPU, after login or sleep) is left out and never added
+# later, because ddcutil's own watcher is off (see ddcutilrc). This compares
+# the external monitors that answer DDC with the sliders PowerDevil has and,
+# when one is missing, restarts PowerDevil so it looks again. At most once
+# every 5 minutes. Run every minute by ddc-sliders.timer.
+set -u
+
+stamp=${XDG_RUNTIME_DIR:-/run/user/$UID}/ddc-sliders-last-restart
+service=org.kde.ScreenBrightness path=/org/kde/ScreenBrightness
+
+answering=$(ddcutil detect --terse --syslog NEVER 2>/dev/null | grep -c '^Display ')
+
+sliders=0
+for display in $(busctl --user get-property "$service" "$path" "$service" DisplaysDBusNames 2>/dev/null |
+  grep -oE '"[^"]+"' | tr -d '"'); do
+  internal=$(busctl --user get-property "$service" "$path/$display" "$service.Display" IsInternal 2>/dev/null)
+  [[ $internal == "b false" ]] && sliders=$((sliders + 1))
+done
+
+((answering > sliders)) || exit 0
+
+if [[ -f $stamp ]] && (($(date +%s) - $(<"$stamp") < 300)); then
+  exit 0
+fi
+date +%s >"$stamp"
+echo "$answering monitors answer DDC but PowerDevil has $sliders sliders; restarting PowerDevil"
+systemctl --user restart plasma-powerdevil

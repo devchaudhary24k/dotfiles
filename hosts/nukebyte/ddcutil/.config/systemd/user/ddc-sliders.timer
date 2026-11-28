@@ -1,0 +1,11 @@
+[Unit]
+Description=Check every minute that every monitor has a brightness slider
+
+[Timer]
+# 45 s after login, once the monitors have woken up, then every minute.
+OnStartupSec=45s
+OnUnitActiveSec=60s
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
